@@ -1,25 +1,29 @@
-CC 		?= gcc
-CFLAGS  ?= -Wall -Wextra -O0 -Wpedantic -Iinclude -g
-TFLAGS  := -Wall -Wextra -O0 -Wpedantic -Iinclude -Itests -g
-VFLAGS 	:= valgrind --leak-check=full --track-origins=yes -s --show-leak-kinds=all
+CC 		 ?= gcc
+CFLAGS   ?= -Wall -Wextra -O0 -Wpedantic -Iinclude
+TFLAGS   := -Wall -Wextra -O0 -Wpedantic -Iinclude -Itests
+VFLAGS 	 := valgrind --leak-check=full --track-origins=yes -s --show-leak-kinds=all
+ 
+SRC 	 := src
+TESTS    := tests
+BUILD    := build
+APP  	 := ctrace
+EXAMPLES := examples
 
-SRC 	:= src
-TESTS   := tests
-BUILD   := build
-APP  	:= ctrace
+APP_MAIN    := $(SRC)/main.c
+COMMON_SRC  := $(filter-out $(APP_MAIN), $(wildcard $(SRC)/*.c))
+EXAMPLE_SRC := $(wildcard $(EXAMPLES)/*.c)
+BINS 		:= $(patsubst %.c,build/%,$(EXAMPLE_SRC))
 
-APP_MAIN   := $(SRC)/main.c
-COMMON_SRC := $(filter-out $(APP_MAIN), $(wildcard $(SRC)/*.c))
+.PHONY: app clean examples
 
-.PHONY: app test clean
-
-app: ${COMMON_SRC} ${APP_MAIN}
-	${CC} ${CFLAGS} $^ -o ${BUILD}/${APP}
+app: ${COMMON_SRC} ${APP_MAIN} | examples
+	${CC} ${CFLAGS} $< -o ${BUILD}/${APP}
 	${VFLAGS} ${BUILD}/ctrace $(exe)
 
-test: ${COMMON_SRC} ${TESTS}/*.c 
-	${CC} ${TFLAGS} $^ -lcunit -o ${BUILD}/test
-	${VFLAGS} ${BUILD}/test
+examples: $(BINS)
+
+${BUILD}/%: %.c
+	$(CC) $(CFLAGS) $< -o $@
 
 clean:
-	rm -r $(BUILD) ; mkdir -p build
+	rm -r $(BUILD) ; mkdir -p build ; mkdir -p build/examples
