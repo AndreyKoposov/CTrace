@@ -1,3 +1,4 @@
+
 #include <stdlib.h>
 #include <unistd.h>
 #include <sys/wait.h>
@@ -9,68 +10,107 @@
 
 
 void start_tracee(char* path) {
+    // Даем разраешение на трассировку
     if (ptrace(PTRACE_TRACEME) == -1) {
         perror("ptrace");
         _exit(EXIT_FAILURE);
     }
-    
+
+    // Аргументы tracee
     char* args[] = {path, NULL};
     char* envp[] = {NULL};
 
+    // Запускаем программу
     if (execve(path, args, envp) == -1) {
         perror("execve");
         _exit(EXIT_FAILURE);
     }
 }
 
-int main(int argc, char* argv[]) {
-    if (argc != 2) return -1;
+void start_tracer(int pid) {
+    int sig;
+    int in_sys_call = 0;
+    int wstatus;
+    while (1) {
+        // Просим дочерний процесс остановиться на следующем входе/выходе системного вызова
+        if (ptrace(PTRACE_SYSCALL, pid, NULL, 0) == -1) {
+            perror("ptrace");
+            exit(EXIT_FAILURE);
+        }
 
+        // Ждем смены состояния дочернего процесса
+        if (waitpid(pid, &wstatus, 0) == -1) {
+            if (errno == EINTR) continue;
+            else exit(EXIT_FAILURE);
+        }
+
+        // Процесс остановлен или получил сигнал, если TRAP, то "проглатываем" сигнал
+        if (WIFSTOPPED(wstatus) || WIFSIGNALED(wstatus)) {
+            sig = WSTOPSIG(wstatus);
+
+            siginfo_t info = {0};
+            info.si_signo = sig == SIGTRAP ? 0 : sig;
+            ptrace(PTRACE_SETSIGINFO, pid, NULL, &info);
+    
+            if (sig != SIGTRAP) continue;
+        }
+        // Процесс получил segmantation fault
+        else if (WCOREDUMP(wstatus))
+            exit(EXIT_FAILURE);
+        // Процесс завершен
+        else if (WIFEXITED(wstatus))
+            exit(WEXITSTATUS(wstatus));
+        else
+            continue;
+
+        // Читаем регистры
+        struct user_regs_struct regs;
+        ptrace(PTRACE_GETREGS, pid, 0, &regs);
+
+        fprintf(stderr, "SIGNAL: %d\t%5s\tsyscall %3lld -> %lld / %lld\n", 
+                sig, 
+                in_sys_call ? "EXIT" : "ENTER",
+                (long long)regs.orig_rax, 
+                (long long)regs.rax,
+                (long long)regs.rdx);
+        
+        in_sys_call = !in_sys_call;
+    }
+}
+
+int main(int argc, char* argv[]) {
+    // Парсим аргументы
+    if (argc != 2) {
+        fprintf(stderr, "Usage: ctrace <program>\n");
+        return -1;
+    }
+
+    // Запускаем дочерний процесс
     int pid = fork();
+    if (pid == -1)
+        return -1;
     if (pid == 0) 
         start_tracee(argv[1]);
 
+    // Ждем смены состояния дочернего процесса
     int wstatus;
     if (waitpid(pid, &wstatus, 0) == -1) {
         perror("waitpid");
         return -1;
     }
 
-    if (ptrace(PTRACE_SETOPTIONS, pid, NULL, PTRACE_O_EXITKILL)) {
+    // Проверяем статус на STOPPED
+    if (WIFSTOPPED(wstatus))
+        fprintf(stderr, "START TRACING\n");
+    else
+        return -1;
+
+    // Посылаем KILL дочернему процессу при завершении tracer
+    if (ptrace(PTRACE_SETOPTIONS, pid, NULL, PTRACE_O_EXITKILL) == -1) {
         perror("ptrace");
         return -1;
     }
 
-    if (WIFSTOPPED(wstatus))
-        printf("START TRACING\n");
-    else
-        return -1;
-
-    int sig;
-    int in_sys_call = 0;
-    while (1) {
-        if (ptrace(PTRACE_SYSCALL, pid, NULL, 0) == -1) {
-            perror("ptrace");
-            return -1;
-        }
-
-        if (waitpid(pid, &wstatus, 0) == -1) {
-            if (errno == EINTR) continue;
-            else return -1;
-        }
-
-        if (WIFSTOPPED(wstatus))
-            sig = WSTOPSIG(wstatus);
-        else if (WIFEXITED(wstatus))
-            return 0;
-        else if (WIFSIGNALED(wstatus))
-            return -1;
-        else if (WCOREDUMP(wstatus))
-            return -1;
-
-        struct user_regs_struct regs;
-        ptrace(PTRACE_GETREGS, pid, 0, &regs);
-        printf("SIGNAL: %d - syscall %lld\n", sig, (long long)regs.rax);
-        in_sys_call = !in_sys_call;
-    }
+    // Главный цикл
+    start_tracer(pid);
 }
