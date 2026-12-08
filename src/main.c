@@ -31,6 +31,7 @@ void start_tracer(int pid) {
     int sig;
     int in_sys_call = 0;
     int wstatus;
+
     while (1) {
         // Просим дочерний процесс остановиться на следующем входе/выходе системного вызова
         if (ptrace(PTRACE_SYSCALL, pid, NULL, 0) == -1) {
@@ -56,7 +57,7 @@ void start_tracer(int pid) {
         }
         // Процесс получил segmantation fault
         else if (WCOREDUMP(wstatus))
-            exit(EXIT_FAILURE);
+            exit(WEXITSTATUS(wstatus));
         // Процесс завершен
         else if (WIFEXITED(wstatus))
             exit(WEXITSTATUS(wstatus));
@@ -100,7 +101,7 @@ int main(int argc, char* argv[]) {
     }
 
     // Проверяем статус на STOPPED
-    if (WIFSTOPPED(wstatus))
+    if (WIFSTOPPED(wstatus) && WSTOPSIG(wstatus) == SIGTRAP)
         fprintf(stderr, "START TRACING\n");
     else
         return -1;
@@ -113,4 +114,6 @@ int main(int argc, char* argv[]) {
 
     // Главный цикл
     start_tracer(pid);
+
+    return 0;
 }
