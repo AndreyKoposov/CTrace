@@ -30,7 +30,8 @@ void start_tracee(char* path) {
 void start_tracer(int pid) {
     int sig = 0;
     int in_sys_call = 0;
-    int wstatus;
+    int wstatus = 0;
+    struct user_regs_struct regs = {0};
 
     while (1) {
         // Просим дочерний процесс остановиться на следующем входе/выходе системного вызова
@@ -53,28 +54,34 @@ void start_tracer(int pid) {
         // Процесс получил сигнал
         if (WIFSIGNALED(wstatus)) {
             sig = WTERMSIG(wstatus);
-            fprintf(stderr, "Process terminated with signal %d", WTERMSIG(sig));
+            fprintf(stderr, "Process terminated with signal %d\n", WTERMSIG(sig));
             exit(sig);
         }
         // Процесс не остановлен
         if (!WIFSTOPPED(wstatus))
             continue;
 
+        // Определяем сигнал остановки
         sig = WSTOPSIG(wstatus);
 
+        // Если сигнал не syscall-stop ничего не делаем
+        if (sig != SIGTRAP)
+            continue;
+
         // Читаем регистры
-        struct user_regs_struct regs;
         if (ptrace(PTRACE_GETREGS, pid, 0, &regs) == -1) {
+            perror("ptrace");
             continue;
         }
-
+        
+        // Отладочная информация
         fprintf(stderr, "SIGNAL: %d\t%5s\tsyscall %3lld -> %lld / %lld\n", 
                 sig, 
                 in_sys_call ? "EXIT" : "ENTER",
                 (long long)regs.orig_rax, 
                 (long long)regs.rax,
                 (long long)regs.rdx);
-
+        // Если в rax лежит -38 - значит это вход в syscall
         in_sys_call = regs.rax == -38ull ? 1 : 0;
     }
 }
