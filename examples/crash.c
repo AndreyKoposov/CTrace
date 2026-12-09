@@ -2,5 +2,5 @@
 
 
 int main() {
-    raise(SIGSEGV);
+    return raise(SIGSEGV);
 }
