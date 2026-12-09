@@ -39,6 +39,9 @@ void start_tracer(int pid) {
             exit(EXIT_FAILURE);
         }
 
+        // Сбрасываем сигнал
+        sig = 0;
+
         // Ждем смены состояния дочернего процесса
         if (waitpid(pid, &wstatus, 0) == -1) {
             if (errno == EINTR) continue;
@@ -53,7 +56,7 @@ void start_tracer(int pid) {
         // Процесс получил сигнал
         if (WIFSIGNALED(wstatus)) {
             sig = WTERMSIG(wstatus);
-            fprintf(stderr, "Process terminated with signal %d\n", WTERMSIG(sig));
+            fprintf(stderr, "Process terminated with signal %d\n", sig);
             exit(sig);
         }
         // Процесс не остановлен
