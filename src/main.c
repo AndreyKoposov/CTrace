@@ -9,10 +9,9 @@
 #include <sys/user.h>
 
 
-void start_tracee(char* path) {
+void start_tracee(char* path, char* envp[]) {
     // Аргументы tracee
     char* args[] = {path, NULL};
-    char* envp[] = {NULL};
 
     // Даем разраешение на трассировку
     if (ptrace(PTRACE_TRACEME) == -1) {
@@ -65,8 +64,10 @@ void start_tracer(int pid) {
         sig = WSTOPSIG(wstatus);
 
         // Если сигнал не syscall-stop ничего не делаем
-        if (sig != SIGTRAP)
+        if (sig != SIGTRAP) {
+            fprintf(stderr, "SIGNAL: %d\n", sig);
             continue;
+        }
 
         // Читаем регистры
         if (ptrace(PTRACE_GETREGS, pid, 0, &regs) == -1) {
@@ -75,8 +76,7 @@ void start_tracer(int pid) {
         }
         
         // Отладочная информация
-        fprintf(stderr, "SIGNAL: %d\t%5s\tsyscall %3lld -> %lld / %lld\n", 
-                sig, 
+        fprintf(stderr, "%5s\tsyscall %3lld -> %lld / %lld\n",
                 in_sys_call ? "EXIT" : "ENTER",
                 (long long)regs.orig_rax, 
                 (long long)regs.rax,
@@ -86,7 +86,7 @@ void start_tracer(int pid) {
     }
 }
 
-int main(int argc, char* argv[]) {
+int main(int argc, char* argv[], char* envp[]) {
     // Парсим аргументы
     if (argc != 2) {
         fprintf(stderr, "Usage: ctrace <program>\n");
@@ -98,7 +98,7 @@ int main(int argc, char* argv[]) {
     if (pid == -1)
         return -1;
     if (pid == 0) 
-        start_tracee(argv[1]);
+        start_tracee(argv[1], envp);
 
     // Ждем смены состояния дочернего процесса
     int wstatus;
