@@ -16,8 +16,8 @@ BINS 		:= $(patsubst %.c,build/%,$(EXAMPLE_SRC))
 
 .PHONY: app clean examples
 
-app: ${COMMON_SRC} ${APP_MAIN} | examples
-	${CC} ${CFLAGS} $< -o ${BUILD}/${APP}
+app: ${COMMON_SRC} ${APP_MAIN}
+	${CC} ${CFLAGS} $^ -o ${BUILD}/${APP}
 	${VFLAGS} ${BUILD}/ctrace $(exe)
 
 examples: $(BINS)

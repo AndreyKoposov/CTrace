@@ -9,6 +9,8 @@
 
 
 void _parse_arg(char type, unsigned long long value, char* buffer, size_t maxlen) {
+    char* str;
+
     switch (type)
     {
     case 'i':
@@ -30,12 +32,10 @@ void _parse_arg(char type, unsigned long long value, char* buffer, size_t maxlen
         snprintf(buffer, maxlen, "%d", (int)value);
         break;
     case 'm':
-        snprintf(buffer, maxlen, "%o", value);
+        snprintf(buffer, maxlen, "%llo", value);
         break;
     case 'g':
-        char* str = strsignal((int)value);
-        if (!str)
-            return -1;
+        str = strsignal((int)value);
         snprintf(buffer, maxlen, "%s", str);
         free(str);
         break;
@@ -72,11 +72,17 @@ void parser_print_syscall(struct user_regs_struct* regs) {
     char result[128];
     int total = 0;
 
-    total += snprintf(result+total, 128-total, "%s(", syscall.name);
+    if (strlen(syscall.name) > 0)
+        total += snprintf(result+total, 128-total, "%s(", syscall.name);
+    else
+        total += snprintf(result+total, 128-total, "syscall_%d(", (int)regs->orig_rax);
+
     for (int i = 0; i < 6; i++) {
         if (strlen(buffer[i]) > 0) {
             total += snprintf(result+total, 128-total, "%s, ", buffer[i]);
         }
     }
     total += snprintf(result+total, 128-total, ") = %s\n", ret);
+
+    fprintf(stderr, "%s", result);
 }

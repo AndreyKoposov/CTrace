@@ -7,6 +7,8 @@
 #include <stdio.h>
 #include <sys/user.h>
 
+#include "parser.h"
+
 
 void start_tracee(char* path, char* envp[]) {
     // Аргументы tracee
@@ -65,7 +67,7 @@ void start_tracer(int pid) {
         // Определяем сигнал остановки
         sig = WSTOPSIG(wstatus);
 
-        // Если сигнал не syscall-stop ничего не делаем
+        // Если сигнал не syscall-stop то печатаем его
         if (sig != SIGTRAP) {
             fprintf(stderr, "SIGNAL: %d\n", sig);
             continue;
@@ -78,11 +80,8 @@ void start_tracer(int pid) {
         }
         
         // Отладочная информация
-        fprintf(stderr, "%5s\tsyscall %3lld -> %lld / %lld\n",
-                in_sys_call ? "EXIT" : "ENTER",
-                (long long)regs.orig_rax, 
-                (long long)regs.rax,
-                (long long)regs.rdx);
+        if (in_sys_call)
+            parser_print_syscall(&regs);
         // Если в rax лежит -38 - значит это вход в syscall
         in_sys_call = regs.rax == -38ull ? 1 : 0;
     }
