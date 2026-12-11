@@ -4,7 +4,7 @@
 
 /*
 i = int
-f = flags
+f = flags // MAP=M, PROT=P, OPEN=O, AT=A, CLONE=C
 p - pointer
 s = size_t
 z = ssize_t
@@ -14,6 +14,7 @@ m = mode
 g = sig
 e = enum
 t = struct
+c = string
 */
 
 typedef enum syscall_flags {
@@ -21,39 +22,38 @@ typedef enum syscall_flags {
 } FlagType;
 
 typedef struct syscall_info {
-    char name[19];
-    char args[8];
+    char name[21];
+    char args[10];
     char ret;
-    FlagType flag;
 } Syscall;
 
 Syscall syscalls[468] = {
-   [  0] = {"read", "ips", 'z', NONE},
-   [  1] = {"write", "ips", 'z', NONE},
-   [  2] = {"open", "pfm", 'i', OPEN},
-   [  3] = {"close", "i", 'i', NONE},
-   [  4] = {"stat", "pp", 'i', NONE},
-   [  5] = {"fstat", "ip", 'i', NONE},
-   [  6] = {"lstat", "pp", 'i', NONE},
-   [  7] = {"poll", "pti", 'i', NONE},
-   [  8] = {"lseek", "ioi", 'o', NONE},
-   [  9] = {"mmap", "psifio", 'p', MAP},
-   [ 10] = {"mprotect", "psi", 'i', NONE},
-   [ 11] = {"munmap", "ps", 'p', MAP},
-   [ 12] = {"brk", "p", 'i', NONE},
+   [  0] = {"read", "ips", 'z'},
+   [  1] = {"write", "ips", 'z'},
+   [  2] = {"open", "pfOm", 'i'},
+   [  3] = {"close", "i", 'i'},
+   [  4] = {"stat", "pp", 'i'},
+   [  5] = {"fstat", "ip", 'i'},
+   [  6] = {"lstat", "pp", 'i'},
+   [  7] = {"poll", "pti", 'i'},
+   [  8] = {"lseek", "ioi", 'o'},
+   [  9] = {"mmap", "psfPfMio", 'p'},
+   [ 10] = {"mprotect", "psi", 'i'},
+   [ 11] = {"munmap", "ps", 'p'},
+   [ 12] = {"brk", "p", 'i'},
 
-   [ 16] = {"ioctl", "ii", 'i', NONE},
-   [ 17] = {"pread", "ipso", 'z', NONE},
-   [ 18] = {"pwrite", "ipso", 'z', NONE},
-   [ 19] = {"readv", "ipi", 'z', NONE},
-   [ 20] = {"writev", "ipi", 'z', NONE},
-   [ 21] = {"access", "pi", 'i', NONE},
-   [ 22] = {"pipe", "p", 'i', NONE},
-   [ 23] = {"select", "ipppp", 'i', NONE},
+   [ 16] = {"ioctl", "ii", 'i'},
+   [ 17] = {"pread", "ipso", 'z'},
+   [ 18] = {"pwrite", "ipso", 'z'},
+   [ 19] = {"readv", "ipi", 'z'},
+   [ 20] = {"writev", "ipi", 'z'},
+   [ 21] = {"access", "pi", 'i'},
+   [ 22] = {"pipe", "p", 'i'},
+   [ 23] = {"select", "ipppp", 'i'},
 
-   [257] = {"openat", "ipfm", 'i', OPEN},
+   [257] = {"openat", "ipfOm", 'i'},
 
-   [262] = {"fstatat", "ippf", 'i', AT},
+   [262] = {"fstatat", "ippfA", 'i'},
 };
 
 #endif

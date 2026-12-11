@@ -4,10 +4,18 @@
 #include <signal.h>
 #include <stdlib.h>
 #include <fcntl.h>
+#include <sys/mman.h>
+
+#define BUF_SIZE 128
 
 #include "parser.h"
 #include "syscalls_info.h"
 
+
+typedef struct arg {
+    char type;
+    FlagType flag;
+} Arg;
 
 void _parse_flag(char* buffer, size_t maxlen, unsigned long long value, FlagType ft) {
     int total = 0;
@@ -30,6 +38,20 @@ void _parse_flag(char* buffer, size_t maxlen, unsigned long long value, FlagType
         if ((value & O_NONBLOCK) != 0)      flags[i++] = "O_NONBLOCK";
         if ((value & O_CLOEXEC) != 0)       flags[i++] = "O_CLOEXEC";
         if ((value & O_NOFOLLOW) != 0)      flags[i++] = "O_NOFOLLOW";
+        break;
+    case MAP:
+        if ((value & MAP_SHARED) != 0)      flags[i++] = "MAP_SHARED";
+        if ((value & MAP_PRIVATE) != 0)     flags[i++] = "MAP_PRIVATE";
+        if ((value & MAP_ANONYMOUS) != 0)   flags[i++] = "MAP_ANONYMOUS";
+        if ((value & MAP_FIXED) != 0)       flags[i++] = "MAP_FIXED";
+        if ((value & MAP_NORESERVE) != 0)   flags[i++] = "MAP_NORESERVE";
+        break;
+    case PROT:
+        if ((value & PROT_READ) != 0)       flags[i++] = "PROT_READ";
+        if ((value & PROT_WRITE) != 0)      flags[i++] = "PROT_WRITE";
+        if ((value & PROT_EXEC) != 0)       flags[i++] = "PROT_EXEC";
+        if ((value & PROT_NONE) != 0)       flags[i++] = "PROT_NONE";
+        break;
 
     default:
         break;
@@ -42,7 +64,7 @@ void _parse_flag(char* buffer, size_t maxlen, unsigned long long value, FlagType
     }
 }
 
-void _parse_arg(char type, unsigned long long value, char* buffer, size_t maxlen, FlagType f) {
+void _parse_arg(char type, unsigned long long value, char* buffer, size_t maxlen, char ft) {
     char* str;
 
     switch (type)
@@ -76,13 +98,19 @@ void _parse_arg(char type, unsigned long long value, char* buffer, size_t maxlen
     case 'm':
         snprintf(buffer, maxlen, "%llo", value);
         break;
+    case 't':
+        snprintf(buffer, maxlen, "struct");
+        break;
+    case 'c':
+        snprintf(buffer, maxlen, "%s", (char*)value);
+        break;
     case 'g':
         str = strsignal((int)value);
         snprintf(buffer, maxlen, "%s", str);
         free(str);
         break;
     case 'f':
-        _parse_flag(buffer, maxlen, value, f);
+        _parse_flag(buffer, maxlen, value, ft);
         break;
     
     default:
@@ -90,44 +118,82 @@ void _parse_arg(char type, unsigned long long value, char* buffer, size_t maxlen
     }
 }
 
+void _get_args(char* string, Arg args[], size_t* len) {
+    int counter = 0;
+    char type = 0;
+    size_t str_len = strlen(string);
+
+    for (size_t i = 0; i < str_len; i++) {
+        FlagType ft = {0};
+        if (string[i] == 'f') {
+            if (string[i+1] == 'M') ft = MAP;
+            if (string[i+1] == 'P') ft = PROT;
+            if (string[i+1] == 'O') ft = OPEN;
+            if (string[i+1] == 'A') ft = AT;
+            type = string[i++];
+        }
+        else {
+            type = string[i];
+            ft = NONE;
+        }
+
+        args[counter].type = type;
+        args[counter].flag = ft;
+
+        counter++;
+    }
+
+    *len = counter;
+}
+
 void parser_print_syscall(struct user_regs_struct* regs) {
-    int syscall_idx = regs->orig_rax;
+    Syscall syscall = syscalls[regs->orig_rax];
 
-    Syscall syscall = syscalls[syscall_idx];
+    char buffer[6][BUF_SIZE] = {0};
+    char ret[BUF_SIZE] = {0};
 
-    char buffer[6][64] = {0};
-    char ret[64] = {0};
+    Arg args[6] = {0};
+    size_t len = 0;
 
-    // rdi, rsi, rdx, r10, r8, r9
-    if (strlen(syscall.args) >= 1)
-        _parse_arg(syscall.args[0], regs->rdi, buffer[0], 64, syscall.flag);
-    if (strlen(syscall.args) >= 2)
-        _parse_arg(syscall.args[1], regs->rsi, buffer[1], 64, syscall.flag);
-    if (strlen(syscall.args) >= 3)
-        _parse_arg(syscall.args[2], regs->rdx, buffer[2], 64, syscall.flag);
-    if (strlen(syscall.args) >= 4)
-        _parse_arg(syscall.args[3], regs->r10, buffer[3], 64, syscall.flag);
-    if (strlen(syscall.args) >= 5)
-        _parse_arg(syscall.args[4], regs->r8, buffer[4], 64, syscall.flag);
-    if (strlen(syscall.args) >= 6)
-        _parse_arg(syscall.args[5], regs->r9, buffer[5], 64, syscall.flag);
+    _get_args(syscall.args, args, &len);
 
-    _parse_arg(syscall.ret, regs->rax, ret, 64, syscall.flag);
+    // rdi
+    if (len >= 1)
+        _parse_arg(args[0].type, regs->rdi, buffer[0], BUF_SIZE, args[0].flag);
+    // rsi
+    if (len >= 2)
+        _parse_arg(args[1].type, regs->rsi, buffer[1], BUF_SIZE, args[1].flag);
+    // rdx
+    if (len >= 3)
+        _parse_arg(args[2].type, regs->rdx, buffer[2], BUF_SIZE, args[2].flag);
+    // r10
+    if (len >= 4)
+        _parse_arg(args[3].type, regs->r10, buffer[3], BUF_SIZE, args[3].flag);
+    // r8
+    if (len >= 5)
+        _parse_arg(args[4].type, regs->r8, buffer[4], BUF_SIZE, args[4].flag);
+    // r9
+    if (len >= 6)
+        _parse_arg(args[5].type, regs->r9, buffer[5], BUF_SIZE, args[5].flag);
 
-    char result[128];
+    _parse_arg(syscall.ret, regs->rax, ret, BUF_SIZE, NONE);
+
+    char result[BUF_SIZE];
     int total = 0;
 
     if (strlen(syscall.name) > 0)
-        total += snprintf(result+total, 128-total, "%s(", syscall.name);
+        total += snprintf(result+total, BUF_SIZE-total, "%s(", syscall.name);
     else
-        total += snprintf(result+total, 128-total, "syscall_%d(", (int)regs->orig_rax);
+        total += snprintf(result+total, BUF_SIZE-total, "syscall_%d(", (int)regs->orig_rax);
 
     for (int i = 0; i < 6; i++) {
         if (strlen(buffer[i]) > 0) {
-            total += snprintf(result+total, 128-total, "%s, ", buffer[i]);
+            if (i != 0) 
+                total += snprintf(result+total, BUF_SIZE-total, ", ");
+            total += snprintf(result+total, BUF_SIZE-total, "%s", buffer[i]);
         }
     }
-    total += snprintf(result+total, 128-total, ") = %s\n", ret);
+    total += snprintf(result+total, BUF_SIZE-total, ") = %s\n", ret);
 
     fprintf(stderr, "%s", result);
 }
