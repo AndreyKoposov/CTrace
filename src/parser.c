@@ -11,26 +11,28 @@
 
 void _parse_flag(char* buffer, size_t maxlen, unsigned long long value, FlagType ft) {
     int total = 0;
-
-    int _append, _rdwr, _dir, _creat;
+    char* flags[16];
+    int i = 0;
 
     switch (ft)
     {
     case OPEN:
-        _append = value & O_APPEND;
-        if (_append != 0) total += snprintf(buffer+total, maxlen-total, "O_APPEND");
+        if      ((value & O_ACCMODE) == 0)  flags[i++] = "O_RDONLY";
+        else if ((value & O_ACCMODE) == 1)  flags[i++] = "O_WRONLY";
+        else if ((value & O_ACCMODE) == 2)  flags[i++] = "O_RDWR";
 
-        _rdwr = value & O_RDWR;
-        if (_rdwr != 0) total += snprintf(buffer+total, maxlen-total, "|O_RDWR");
+        if ((value & O_APPEND) != 0)        flags[i++] = "O_APPEND";
+        if ((value & O_DIRECTORY) != 0)     flags[i++] = "O_DIRECTORY";
+        if ((value & O_CREAT) != 0)         flags[i++] = "O_CREAT";
 
-        _dir = value & O_DIRECTORY;
-        if (_dir != 0) total += snprintf(buffer+total, maxlen-total, "|O_DIRECTORY");
-
-        _creat = value & O_CREAT;
-        if (_creat != 0) total += snprintf(buffer+total, maxlen-total, "|O_CREAT");
-    
     default:
         break;
+    }
+
+    for (int j = 0; j < i; j++) {
+        if (j != 0)
+            total += snprintf(buffer+total, maxlen-total, "|");
+        total += snprintf(buffer+total, maxlen-total, "%s", flags[j]);
     }
 }
 
