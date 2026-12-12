@@ -69,6 +69,12 @@ int start_tracer(int pid) {
         if (!WIFSTOPPED(wstatus))
             continue;
 
+        // Определяем тип SIGTRAP'а
+        if ((wstatus >> 8) == (SIGTRAP | PTRACE_EVENT_FORK << 8)) {
+            fprintf(stderr, "FORK EVENT\n");
+            continue;
+        }
+
         // Определяем сигнал остановки
         sig = WSTOPSIG(wstatus);
 
@@ -126,7 +132,8 @@ int main(int argc, char* argv[], char* envp[]) {
         return -1;
 
     // Посылаем KILL дочернему процессу при завершении tracer
-    if (ptrace(PTRACE_SETOPTIONS, pid, NULL, PTRACE_O_EXITKILL) == -1) {
+    // Отслеживаем syscall-stop события
+    if (ptrace(PTRACE_SETOPTIONS, pid, NULL, PTRACE_O_EXITKILL|PTRACE_O_TRACEFORK) == -1) {
         perror("ptrace");
         return -1;
     }
