@@ -7,9 +7,11 @@
 #include <sys/mman.h>
 
 #define BUF_SIZE 256
+#define MAX_PATH_LEN 256
 
 #include "parser.h"
 #include "syscalls_info.h"
+#include "mem_reader.h"
 
 
 typedef struct arg {
@@ -63,8 +65,11 @@ void _parse_flag(char* buffer, size_t maxlen, unsigned long long value, FlagType
     }
 }
 
-void _parse_arg(char type, unsigned long long value, char* buffer, size_t maxlen, char ft) {
-    char* str;
+void _parse_arg(int pid, char type, unsigned long long value, char* buffer, size_t maxlen, char ft) {
+    char* str = NULL;
+    char path[MAX_PATH_LEN] = {0};
+    ssize_t total = 0;
+    ssize_t read = 0;
 
     switch (type)
     {
@@ -104,7 +109,12 @@ void _parse_arg(char type, unsigned long long value, char* buffer, size_t maxlen
         snprintf(buffer, maxlen, "struct");
         break;
     case 'c':
-        snprintf(buffer, maxlen, "%s", (char*)value);
+        while (total < MAX_PATH_LEN-1) {
+            read = mem_read(pid, (char*)value+total, path, MAX_PATH_LEN-1-total);
+            if (read < 0) break;
+            total += read;
+        }
+        snprintf(buffer, maxlen, "%s", path);
         break;
     case 'g':
         str = strsignal((int)value);
@@ -148,7 +158,7 @@ void _get_args(char* string, Arg args[], size_t* len) {
     *len = counter;
 }
 
-void parser_print_syscall(struct user_regs_struct* regs, bool has_ret) {
+void parser_print_syscall(int pid, struct user_regs_struct* regs, bool has_ret) {
     if (regs->orig_rax >= 468) return;
 
     Syscall syscall = syscalls[regs->orig_rax];
@@ -163,25 +173,25 @@ void parser_print_syscall(struct user_regs_struct* regs, bool has_ret) {
 
     // rdi
     if (len >= 1)
-        _parse_arg(args[0].type, regs->rdi, buffer[0], BUF_SIZE, args[0].flag);
+        _parse_arg(pid, args[0].type, regs->rdi, buffer[0], BUF_SIZE, args[0].flag);
     // rsi
     if (len >= 2)
-        _parse_arg(args[1].type, regs->rsi, buffer[1], BUF_SIZE, args[1].flag);
+        _parse_arg(pid, args[1].type, regs->rsi, buffer[1], BUF_SIZE, args[1].flag);
     // rdx
     if (len >= 3)
-        _parse_arg(args[2].type, regs->rdx, buffer[2], BUF_SIZE, args[2].flag);
+        _parse_arg(pid, args[2].type, regs->rdx, buffer[2], BUF_SIZE, args[2].flag);
     // r10
     if (len >= 4)
-        _parse_arg(args[3].type, regs->r10, buffer[3], BUF_SIZE, args[3].flag);
+        _parse_arg(pid, args[3].type, regs->r10, buffer[3], BUF_SIZE, args[3].flag);
     // r8
     if (len >= 5)
-        _parse_arg(args[4].type, regs->r8, buffer[4], BUF_SIZE, args[4].flag);
+        _parse_arg(pid, args[4].type, regs->r8, buffer[4], BUF_SIZE, args[4].flag);
     // r9
     if (len >= 6)
-        _parse_arg(args[5].type, regs->r9, buffer[5], BUF_SIZE, args[5].flag);
+        _parse_arg(pid, args[5].type, regs->r9, buffer[5], BUF_SIZE, args[5].flag);
 
     if (has_ret)
-        _parse_arg(syscall.ret, regs->rax, ret, BUF_SIZE, NONE);
+        _parse_arg(pid, syscall.ret, regs->rax, ret, BUF_SIZE, NONE);
     else 
         snprintf(ret, BUF_SIZE, "?");
 
@@ -200,7 +210,7 @@ void parser_print_syscall(struct user_regs_struct* regs, bool has_ret) {
             total += snprintf(result+total, BUF_SIZE-total, "%s", buffer[i]);
         }
     }
-    total += snprintf(result+total, BUF_SIZE-total, ") = %s\n", ret);
+    total += snprintf(result+total, BUF_SIZE-total, ") = %s\n\n", ret);
 
     fprintf(stderr, "%s", result);
 }

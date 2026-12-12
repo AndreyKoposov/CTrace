@@ -29,13 +29,13 @@ typedef struct syscall_info {
 } Syscall;
 
 static const Syscall syscalls[468] = {
-   [  0] = {"read", "ips", 'z'},
-   [  1] = {"write", "ips", 'z'},
-   [  2] = {"open", "pfOm", 'i'},
+   [  0] = {"read", "ics", 'z'},
+   [  1] = {"write", "ics", 'z'},
+   [  2] = {"open", "cfOm", 'i'},
    [  3] = {"close", "i", 'i'},
-   [  4] = {"stat", "pp", 'i'},
+   [  4] = {"stat", "cp", 'i'},
    [  5] = {"fstat", "ip", 'i'},
-   [  6] = {"lstat", "pp", 'i'},
+   [  6] = {"lstat", "cp", 'i'},
    [  7] = {"poll", "pti", 'i'},
    [  8] = {"lseek", "ioi", 'o'},
    [  9] = {"mmap", "psfPfMio", 'p'},
@@ -48,13 +48,13 @@ static const Syscall syscalls[468] = {
    [ 18] = {"pwrite", "ipso", 'z'},
    [ 19] = {"readv", "ipi", 'z'},
    [ 20] = {"writev", "ipi", 'z'},
-   [ 21] = {"access", "pi", 'i'},
+   [ 21] = {"access", "ci", 'i'},
    [ 22] = {"pipe", "p", 'i'},
    [ 23] = {"select", "ipppp", 'i'},
 
    [231] = {"exit_group", "i", 'v'},
 
-   [257] = {"openat", "apfOm", 'i'},
+   [257] = {"openat", "acfOm", 'i'},
 
    [262] = {"fstatat", "ippfA", 'i'},
 };

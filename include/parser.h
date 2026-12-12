@@ -5,7 +5,7 @@
 #include <stdbool.h>
 
 
-void parser_print_syscall(struct user_regs_struct* regs, bool);
+void parser_print_syscall(int pid, struct user_regs_struct* regs, bool);
 
 
 #endif

@@ -86,14 +86,14 @@ int start_tracer(int pid) {
         
         // Отладочная информация
         if (in_sys_call)
-            parser_print_syscall(&regs, true);
+            parser_print_syscall(pid, &regs, true);
         // Если в rax лежит -38 - значит это вход в syscall
         in_sys_call = regs.rax == -38ull ? 1 : 0;
     }
 
     // Если из последнего вызова не вышли - все равно печатаем
     if (in_sys_call)
-        parser_print_syscall(&regs, false);
+        parser_print_syscall(pid, &regs, false);
 
     return status;
 }
