@@ -6,6 +6,7 @@
 #include <errno.h>
 #include <stdio.h>
 #include <sys/user.h>
+#include <stdbool.h>
 
 #include "parser.h"
 
@@ -27,11 +28,12 @@ void start_tracee(char* path, char* envp[]) {
     }
 }
 
-void start_tracer(int pid) {
+int start_tracer(int pid) {
     int sig = 0;
     int in_sys_call = 0;
     int wstatus = 0;
     struct user_regs_struct regs = {0};
+    int status = 0;
 
     while (1) {
         // Просим дочерний процесс остановиться на следующем входе/выходе системного вызова
@@ -47,18 +49,21 @@ void start_tracer(int pid) {
         if (waitpid(pid, &wstatus, 0) == -1) {
             if (errno == EINTR) continue;
             perror("waitpid");
-            exit(EXIT_FAILURE);
+            status = -1;
+            break;
         }
 
         // Процесс завершен
         if (WIFEXITED(wstatus)) {
-            exit(WEXITSTATUS(wstatus));
+            status = WEXITSTATUS(wstatus);
+            break;
         }
         // Процесс получил сигнал
         if (WIFSIGNALED(wstatus)) {
             sig = WTERMSIG(wstatus);
             fprintf(stderr, "Process terminated with signal %d\n", sig);
-            exit(sig);
+            status = sig;
+            break;
         }
         // Процесс не остановлен
         if (!WIFSTOPPED(wstatus))
@@ -81,10 +86,16 @@ void start_tracer(int pid) {
         
         // Отладочная информация
         if (in_sys_call)
-            parser_print_syscall(&regs);
+            parser_print_syscall(&regs, true);
         // Если в rax лежит -38 - значит это вход в syscall
         in_sys_call = regs.rax == -38ull ? 1 : 0;
     }
+
+    // Если из последнего вызова не вышли - все равно печатаем
+    if (in_sys_call)
+        parser_print_syscall(&regs, false);
+
+    return status;
 }
 
 int main(int argc, char* argv[], char* envp[]) {
@@ -121,7 +132,5 @@ int main(int argc, char* argv[], char* envp[]) {
     }
 
     // Главный цикл
-    start_tracer(pid);
-
-    return 0;
+    return start_tracer(pid);
 }

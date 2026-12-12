@@ -4,7 +4,7 @@
 #include <sys/user.h>
 
 
-void parser_print_syscall(struct user_regs_struct* regs);
+void parser_print_syscall(struct user_regs_struct* regs, bool);
 
 
 #endif

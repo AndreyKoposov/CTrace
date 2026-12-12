@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <fcntl.h>
 #include <sys/mman.h>
+#include <stdbool.h>
 
 #define BUF_SIZE 128
 
@@ -149,7 +150,7 @@ void _get_args(char* string, Arg args[], size_t* len) {
     *len = counter;
 }
 
-void parser_print_syscall(struct user_regs_struct* regs) {
+void parser_print_syscall(struct user_regs_struct* regs, bool has_ret) {
     Syscall syscall = syscalls[regs->orig_rax];
 
     char buffer[6][BUF_SIZE] = {0};
@@ -179,7 +180,10 @@ void parser_print_syscall(struct user_regs_struct* regs) {
     if (len >= 6)
         _parse_arg(args[5].type, regs->r9, buffer[5], BUF_SIZE, args[5].flag);
 
-    _parse_arg(syscall.ret, regs->rax, ret, BUF_SIZE, NONE);
+    if (has_ret)
+        _parse_arg(syscall.ret, regs->rax, ret, BUF_SIZE, NONE);
+    else 
+        snprintf(ret, BUF_SIZE, "?");
 
     char result[BUF_SIZE];
     int total = 0;
