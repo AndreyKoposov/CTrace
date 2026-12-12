@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <fcntl.h>
 #include <sys/mman.h>
+#include <errno.h>
 
 #define BUF_SIZE 256
 #define MAX_PATH_LEN 256
@@ -97,7 +98,7 @@ void _parse_arg(int pid, char type, unsigned long long value, char* buffer, size
         snprintf(buffer, maxlen, "%ld", (long)value);
         break;
     case 'a':
-        if ((int)value == -100)
+        if ((int)value == AT_FDCWD)
             snprintf(buffer, maxlen, "AT_FDCWD");
         else 
             snprintf(buffer, maxlen, "%d", (int)value);
@@ -109,12 +110,27 @@ void _parse_arg(int pid, char type, unsigned long long value, char* buffer, size
         snprintf(buffer, maxlen, "struct");
         break;
     case 'c':
-        while (total < MAX_PATH_LEN-1) {
+        // Читаем память процесса
+        if (value == 0)
+            strcpy(path, "NULL");
+        else while (total < MAX_PATH_LEN-1) {
             read = mem_read(pid, (char*)value+total, path, MAX_PATH_LEN-1-total);
-            if (read < 0) break;
+            if (read == 0) break;
+            if (read < 0) {
+                if (errno == EFAULT)
+                    continue;
+                else
+                    break;
+            }
             total += read;
         }
-        snprintf(buffer, maxlen, "%s", path);
+        //Обрезаем строку, если та слишком длинная
+        if (strlen(path) >= MAX_PATH_LEN-1 && MAX_PATH_LEN >= 6) {
+            path[MAX_PATH_LEN-6] = '\0';
+            snprintf(buffer, maxlen, "\"%s...\"", path);
+        }
+        else
+            snprintf(buffer, maxlen, "\"%s\"", path);
         break;
     case 'g':
         str = strsignal((int)value);

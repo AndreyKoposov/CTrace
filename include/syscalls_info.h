@@ -39,7 +39,7 @@ static const Syscall syscalls[468] = {
    [  7] = {"poll", "pti", 'i'},
    [  8] = {"lseek", "ioi", 'o'},
    [  9] = {"mmap", "psfPfMio", 'p'},
-   [ 10] = {"mprotect", "psi", 'i'},
+   [ 10] = {"mprotect", "psfP", 'i'},
    [ 11] = {"munmap", "ps", 'p'},
    [ 12] = {"brk", "p", 'i'},
 
