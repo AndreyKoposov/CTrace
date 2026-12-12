@@ -51,7 +51,7 @@ Syscall syscalls[468] = {
    [ 22] = {"pipe", "p", 'i'},
    [ 23] = {"select", "ipppp", 'i'},
 
-   [257] = {"openat", "ipfOm", 'i'},
+   [257] = {"openat", "apfOm", 'i'},
 
    [262] = {"fstatat", "ippfA", 'i'},
 };

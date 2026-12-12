@@ -93,7 +93,10 @@ void _parse_arg(char type, unsigned long long value, char* buffer, size_t maxlen
         snprintf(buffer, maxlen, "%ld", (long)value);
         break;
     case 'a':
-        snprintf(buffer, maxlen, "%d", (int)value);
+        if ((int)value == -100)
+            snprintf(buffer, maxlen, "AT_FDCWD");
+        else 
+            snprintf(buffer, maxlen, "%d", (int)value);
         break;
     case 'm':
         snprintf(buffer, maxlen, "%llo", value);
