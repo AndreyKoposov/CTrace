@@ -5,9 +5,8 @@
 #include <stdlib.h>
 #include <fcntl.h>
 #include <sys/mman.h>
-#include <stdbool.h>
 
-#define BUF_SIZE 128
+#define BUF_SIZE 256
 
 #include "parser.h"
 #include "syscalls_info.h"
@@ -35,7 +34,6 @@ void _parse_flag(char* buffer, size_t maxlen, unsigned long long value, FlagType
         if ((value & O_CREAT) != 0)         flags[i++] = "O_CREAT";
         if ((value & O_EXCL) != 0)          flags[i++] = "O_EXCL";
         if ((value & O_TRUNC) != 0)         flags[i++] = "O_TRUNC";
-        if ((value & O_APPEND) != 0)        flags[i++] = "O_APPEND";
         if ((value & O_NONBLOCK) != 0)      flags[i++] = "O_NONBLOCK";
         if ((value & O_CLOEXEC) != 0)       flags[i++] = "O_CLOEXEC";
         if ((value & O_NOFOLLOW) != 0)      flags[i++] = "O_NOFOLLOW";
@@ -71,7 +69,7 @@ void _parse_arg(char type, unsigned long long value, char* buffer, size_t maxlen
     switch (type)
     {
     case 'i':
-        if ((long)value < 0) {
+        if ((long)value < 0 && (long)value > (long)-4096) {
             str = strerror(-value);
             snprintf(buffer, maxlen, "-1 (%s)", str);
         }
@@ -111,12 +109,12 @@ void _parse_arg(char type, unsigned long long value, char* buffer, size_t maxlen
     case 'g':
         str = strsignal((int)value);
         snprintf(buffer, maxlen, "%s", str);
-        free(str);
         break;
     case 'f':
         _parse_flag(buffer, maxlen, value, ft);
         break;
-    
+    case 'v':
+        break;
     default:
         snprintf(buffer, maxlen, "%llu", value);
     }
@@ -151,6 +149,8 @@ void _get_args(char* string, Arg args[], size_t* len) {
 }
 
 void parser_print_syscall(struct user_regs_struct* regs, bool has_ret) {
+    if (regs->orig_rax >= 468) return;
+
     Syscall syscall = syscalls[regs->orig_rax];
 
     char buffer[6][BUF_SIZE] = {0};

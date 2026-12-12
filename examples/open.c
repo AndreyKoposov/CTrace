@@ -3,7 +3,7 @@
 
 
 int main() {
-    int fd = open("/etc/hostname", 0);
+    int fd = open("/etc/hostname", O_RDWR);
     close(fd);
 
     return 0;

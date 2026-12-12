@@ -15,6 +15,7 @@ g = sig
 e = enum
 t = struct
 c = string
+v = void
 */
 
 typedef enum syscall_flags {
@@ -27,7 +28,7 @@ typedef struct syscall_info {
     char ret;
 } Syscall;
 
-Syscall syscalls[468] = {
+static const Syscall syscalls[468] = {
    [  0] = {"read", "ips", 'z'},
    [  1] = {"write", "ips", 'z'},
    [  2] = {"open", "pfOm", 'i'},
@@ -50,6 +51,8 @@ Syscall syscalls[468] = {
    [ 21] = {"access", "pi", 'i'},
    [ 22] = {"pipe", "p", 'i'},
    [ 23] = {"select", "ipppp", 'i'},
+
+   [231] = {"exit_group", "i", 'v'},
 
    [257] = {"openat", "apfOm", 'i'},
 
